@@ -1,0 +1,225 @@
+{{define "jobs"}}
+        <div class="modal fade" id="qrModal" data-resident="" tabindex="-1" aria-labelledby="modalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modalLabel" style="margin-right:5px;">Link WhatsApp</h5>
+                        <button id="modal_dismiss" type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="text-center">
+                            <canvas id="qr"></canvas>
+                        </div>
+                        <p class="small text-muted mt-3 mb-1">Scan with the phone that sends the messages:</p>
+                        <ul class="small text-muted mb-0">
+                            <li><strong>Android:</strong> WhatsApp &rarr; &#8942; (three dots) &rarr; Linked devices &rarr; Link a device</li>
+                            <li><strong>iPhone:</strong> WhatsApp &rarr; Settings &rarr; Linked devices &rarr; Link a device</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="modal fade" id="jobsModal" tabindex="-1" aria-labelledby="jobsModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button id="jobs_back" type="button" class="btn btn-sm btn-outline-secondary me-2 d-none">&larr; Back</button>
+                        <h5 class="modal-title" id="jobsModalLabel">Message jobs</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body" id="jobs_body"></div>
+                </div>
+            </div>
+        </div>
+        <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+        <script>
+        // ----- Message jobs: status dot, job list, live QR -----
+        // Needs bootstrap loaded first and a #jobs_button containing #jobs_dot on the page.
+        const qrModalEl = document.getElementById("qrModal");
+        const qrModal = new bootstrap.Modal(qrModalEl);
+        const jobsModalEl = document.getElementById("jobsModal");
+        const jobsModal = new bootstrap.Modal(jobsModalEl);
+        const jobsBody = document.getElementById("jobs_body");
+        const jobsBack = document.getElementById("jobs_back");
+        const jobsTitle = document.getElementById("jobsModalLabel");
+        const jobsButton = document.getElementById("jobs_button");
+        const jobsDot = document.getElementById("jobs_dot");
+        const qrCanvas = document.getElementById("qr");
+        const ACTIVE = ["queued", "running", "loginRequired"];
+        const STATUS_COLOR = { queued: "warning", running: "warning", loginRequired: "warning", success: "success", failed: "danger", cancelled: "secondary" };
+        let jobs = [];
+        let detailJobId = null; // null = list view
+        let qrJobId = null;     // job whose QR is shown in qrModal
+        let lastQr = null;
+        let lastRenderKey = null;
+        let pollTimer = null;
+
+        // Called with the {qr, jobId} response of /sendInvoice or /sendMessage.
+        function showJobQr(result) {
+            qrJobId = result.jobId;
+            lastQr = result.qr;
+            QRCode.toCanvas(qrCanvas, result.qr);
+            qrModal.show();
+            loadJobs();
+        }
+
+        const jobColor = (job) =>
+            job.status === "success" && job.messagesFailed.length ? "danger" : (STATUS_COLOR[job.status] || "secondary");
+        const fmt = (ts) => ts ? new Date(ts).toLocaleString() : "–";
+        function el(tag, className, text) {
+            const e = document.createElement(tag);
+            if (className) e.className = className;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        }
+        const badge = (text, color) => el("span", "badge text-bg-" + color, text);
+        function setDot(color, title) {
+            jobsDot.className = "d-inline-block rounded-circle bg-" + color;
+            jobsButton.title = title;
+        }
+
+        async function loadJobs() {
+            clearTimeout(pollTimer);
+            try {
+                const res = await fetch('/invoiceJobs');
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                jobs = await res.json();
+            } catch (err) {
+                setDot("secondary", "Job status unavailable: " + err.message);
+                return;
+            }
+            const newest = jobs[0];
+            if (newest) setDot(jobColor(newest), "Newest job: " + newest.status);
+            else setDot("secondary", "No jobs");
+            updateQr();
+            renderJobs();
+            if (jobs.some(j => ACTIVE.includes(j.status))) pollTimer = setTimeout(loadJobs, 3000);
+        }
+
+        // Redraw the QR when the sender rotates it; close the modal once login is done (or failed).
+        function updateQr() {
+            if (!qrJobId) return;
+            const job = jobs.find(j => j.id === qrJobId);
+            if (!job) return;
+            if (job.status !== "loginRequired") {
+                qrJobId = null;
+                qrModal.hide();
+                return;
+            }
+            if (job.loginQrCode && job.loginQrCode !== lastQr) {
+                lastQr = job.loginQrCode;
+                QRCode.toCanvas(qrCanvas, lastQr);
+            }
+        }
+        qrModalEl.addEventListener("hidden.bs.modal", () => { qrJobId = null; });
+
+        function showQr(jobId) {
+            qrJobId = jobId;
+            lastQr = null;
+            updateQr();
+            jobsModalEl.addEventListener("hidden.bs.modal", () => qrModal.show(), { once: true });
+            jobsModal.hide();
+        }
+        function qrButton(jobId, label) {
+            const b = el("button", "btn btn-sm btn-outline-primary", label);
+            b.type = "button";
+            b.addEventListener("click", (e) => { e.stopPropagation(); showQr(jobId); });
+            return b;
+        }
+
+        function renderJobs() {
+            const job = detailJobId && jobs.find(j => j.id === detailJobId);
+            if (!job) detailJobId = null;
+            const key = JSON.stringify(job || jobs);
+            if (key === lastRenderKey) return; // nothing changed: keep scroll + open <details>
+            lastRenderKey = key;
+            const openDetails = [...jobsBody.querySelectorAll("details")].map(d => d.open);
+            if (job) renderDetail(job); else renderList();
+            jobsBody.querySelectorAll("details").forEach((d, i) => { d.open = !!openDetails[i]; });
+        }
+
+        function renderList() {
+            jobsTitle.textContent = "Message jobs";
+            jobsBack.classList.add("d-none");
+            const list = el("div", "list-group");
+            if (!jobs.length) list.append(el("div", "list-group-item text-muted", "No jobs yet"));
+            for (const job of jobs) {
+                const item = el("div", "list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2");
+                item.setAttribute("role", "button");
+                item.tabIndex = 0;
+                const left = el("div");
+                left.append(
+                    el("div", "fw-semibold", fmt(job.createdAt)),
+                    el("small", "text-muted", `sent ${job.messagesSend.length} / failed ${job.messagesFailed.length} / total ${job.messages.length}`),
+                );
+                const right = el("div", "d-flex align-items-center gap-2 flex-shrink-0");
+                if (job.status === "loginRequired" && job.loginQrCode) right.append(qrButton(job.id, "QR"));
+                right.append(badge(job.status, jobColor(job)));
+                item.append(left, right);
+                const open = () => { detailJobId = job.id; lastRenderKey = null; renderJobs(); };
+                item.addEventListener("click", open);
+                item.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+                list.append(item);
+            }
+            jobsBody.replaceChildren(list);
+        }
+
+        function renderDetail(job) {
+            jobsTitle.textContent = "Job details";
+            jobsBack.classList.remove("d-none");
+            const head = el("div", "d-flex flex-wrap align-items-center gap-2 mb-2");
+            head.append(badge(job.status, jobColor(job)));
+            if (job.status === "loginRequired" && job.loginQrCode) head.append(qrButton(job.id, "Show QR"));
+
+            const dl = el("dl", "row small mb-2");
+            for (const [k, v] of [["Created", fmt(job.createdAt)], ["Started", fmt(job.startedAt)], ["Finished", fmt(job.finishedAt)], ["Job ID", job.id]]) {
+                dl.append(el("dt", "col-4", k), el("dd", "col-8 mb-0 text-break", v));
+            }
+
+            const done = job.messagesSend.length + job.messagesFailed.length;
+            const total = job.messages.length;
+            const progress = el("div", "progress mb-3");
+            progress.setAttribute("role", "progressbar");
+            progress.setAttribute("aria-valuenow", done);
+            progress.setAttribute("aria-valuemin", 0);
+            progress.setAttribute("aria-valuemax", total);
+            const bar = el("div", "progress-bar" + (job.messagesFailed.length ? " bg-danger" : ""), `${done}/${total}`);
+            bar.style.width = (total ? done / total * 100 : 0) + "%";
+            progress.append(bar);
+
+            const list = el("div", "list-group");
+            for (const m of job.messages) {
+                const item = el("div", "list-group-item");
+                const top = el("div", "d-flex justify-content-between align-items-center gap-2");
+                top.append(el("span", "text-break", m.number), badge(m.status || "pending", { sent: "success", failed: "danger" }[m.status] || "secondary"));
+                item.append(top);
+                if (m.error) item.append(el("div", "text-danger small text-break", m.error));
+                const details = el("details", "small mt-1");
+                const text = el("div", "text-break", m.message);
+                text.style.whiteSpace = "pre-wrap";
+                details.append(el("summary", "text-muted", "Message"), text);
+                item.append(details);
+                list.append(item);
+            }
+
+            const parts = [head, dl];
+            if (job.error) parts.push(el("div", "alert alert-danger py-2 small text-break", job.error));
+            parts.push(progress, list);
+            jobsBody.replaceChildren(...parts);
+        }
+
+        jobsButton.addEventListener("click", () => {
+            detailJobId = null;
+            lastRenderKey = null;
+            renderJobs();
+            jobsModal.show();
+            loadJobs();
+        });
+        jobsBack.addEventListener("click", () => {
+            detailJobId = null;
+            lastRenderKey = null;
+            renderJobs();
+        });
+        loadJobs();
+        </script>
+{{end}}

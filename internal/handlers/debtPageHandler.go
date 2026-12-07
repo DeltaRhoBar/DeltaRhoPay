@@ -26,7 +26,7 @@ func NewDebtPageHandler(db services.Database) (*DebtPageHandler, error) {
 		return fmt.Sprintf("%.2f", float64(i) / 100)
 	},	
 	}
-	tmpl, err := template.New("debt.html").Funcs(trailingZeroFunc).ParseFiles(filepath.Join("web", "templates", "debt.html"))
+	tmpl, err := template.New("debt.html").Funcs(trailingZeroFunc).ParseFiles(filepath.Join("web", "templates", "debt.html"), filepath.Join("web", "templates", "jobs.html"))
 	if err != nil {
 	return nil, err
 	}
