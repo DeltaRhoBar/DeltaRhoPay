@@ -44,6 +44,11 @@ func (h *InvoiceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(invoiceData.Ids) == 0 {
+		http.Error(w, "No resident selected to send an invoice to", http.StatusBadRequest)
+		return
+	}
+
 	err := h.db.SetMessage(invoiceData.Message)
 	if err != nil {
 		http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
@@ -67,6 +72,11 @@ func (h *InvoiceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					).Replace(invoiceData.Message),
 			},
 			)
+	}
+
+	if len(messages) == 0 {
+		http.Error(w, "None of the selected residents has an open debt from before the last checkout", http.StatusBadRequest)
+		return
 	}
 
 	jsonData, err := json.Marshal(messages)

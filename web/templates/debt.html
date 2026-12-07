@@ -138,6 +138,10 @@
         });
 
         document.getElementById("invoice_button").addEventListener("click", async function() {
+            if (!document.querySelector('#debts-body input[type="checkbox"]:checked')) {
+                alert('No resident selected. Tick at least one resident to send an invoice to.');
+                return;
+            }
             myModal.show();
         });
 
