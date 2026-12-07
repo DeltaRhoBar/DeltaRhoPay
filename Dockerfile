@@ -20,7 +20,7 @@ EXPOSE 8080
 WORKDIR /app
 
 COPY ./web ./web
-COPY ./data ./data
+RUN mkdir -p data
 COPY --from=builder /app/tmp/delta_rho_pay /usr/local/bin/
 
 CMD ["/usr/local/bin/delta_rho_pay"]

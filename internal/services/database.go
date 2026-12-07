@@ -3,8 +3,8 @@ package services
 import (
 	"database/sql"
 	"deltapay/internal/models"
+	_ "embed"
 	"fmt"
-	"os"
 	"path"
 
 	"github.com/mattn/go-sqlite3"
@@ -34,15 +34,8 @@ type Sqlite struct {
 	db *sql.DB
 }
 
-func (s *Sqlite) executeSQLFile(path string) error {
-	bytes, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	query := string(bytes)
-	_, err= s.db.Exec(query)
-	return err
-}
+//go:embed init.sql
+var initSQL string
 
 func NewSqlite() (*Sqlite, error) {
 	db, err := sql.Open("sqlite3", path.Join("data", "sqlite.db"))
@@ -52,7 +45,7 @@ func NewSqlite() (*Sqlite, error) {
 
 	s := &Sqlite{db: db}
 
-	if err := s.executeSQLFile(path.Join("data", "init.sql")); err != nil {
+	if _, err := db.Exec(initSQL); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("init.sql: %w", err)
 	}
