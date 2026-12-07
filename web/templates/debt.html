@@ -122,6 +122,9 @@
         const qrModalEl = document.getElementById("qrModal");
         const qrModal = new bootstrap.Modal(qrModalEl);
         document.getElementById("checkout_button").addEventListener("click", async function() {
+            if (!confirm("Close the billing period now? All unpaid orders up to now become billable debt. This can't be undone.")) {
+                return;
+            }
             let response = await fetch('/checkout', {
                 method: 'POST',
             });
