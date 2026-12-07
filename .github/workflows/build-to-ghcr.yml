@@ -22,9 +22,13 @@ jobs:
       packages: write
       
     steps:
-      - name: Lowercase IMAGE_TAG
+      - name: Image tags (latest + git tag)
         run: |
-          echo "MAIN_IMAGE_TAG=${GHCR_MAIN_IMAGE_NAME@L}:${GHCR_IMAGE_TAG}" >> "${GITHUB_ENV}"
+          IMAGE="${GHCR_MAIN_IMAGE_NAME@L}"
+          TAGS="${IMAGE}:${GHCR_IMAGE_TAG}"
+          # manual runs on a branch only get :latest; docker tags only allow [A-Za-z0-9_.-]
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then TAGS="${TAGS},${IMAGE}:${GITHUB_REF_NAME//[^A-Za-z0-9_.-]/-}"; fi
+          echo "MAIN_IMAGE_TAG=${TAGS}" >> "${GITHUB_ENV}"
       
       - name: Checkout code
         uses: actions/checkout@v6
@@ -52,9 +56,13 @@ jobs:
       packages: write
       
     steps:
-      - name: Lowercase IMAGE_TAG
+      - name: Image tags (latest + git tag)
         run: |
-          echo "SENDER_IMAGE_TAG=${GHCR_SENDER_IMAGE_NAME@L}:${GHCR_IMAGE_TAG}" >> "${GITHUB_ENV}"
+          IMAGE="${GHCR_SENDER_IMAGE_NAME@L}"
+          TAGS="${IMAGE}:${GHCR_IMAGE_TAG}"
+          # manual runs on a branch only get :latest; docker tags only allow [A-Za-z0-9_.-]
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then TAGS="${TAGS},${IMAGE}:${GITHUB_REF_NAME//[^A-Za-z0-9_.-]/-}"; fi
+          echo "SENDER_IMAGE_TAG=${TAGS}" >> "${GITHUB_ENV}"
       
       - name: Checkout code
         uses: actions/checkout@v6
