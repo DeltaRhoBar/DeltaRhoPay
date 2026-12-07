@@ -45,16 +45,21 @@
             </div>
         </div>
         <div class="modal fade" id="qrModal" data-resident="" tabindex="-1" aria-labelledby="modalLabel" aria-hidden="true">
-            <div class="modal-dialog">
+            <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content">
                     <div class="modal-header">
                         <h5 class="modal-title" id="modalLabel" style="margin-right:5px;">Send invoice</h5>
                         <button id="modal_dismiss" type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        <div class="mt-3">
+                        <div class="text-center">
                             <canvas id="qr"></canvas>
                         </div>
+                        <p class="small text-muted mt-3 mb-1">Scan with the phone that sends the invoices:</p>
+                        <ul class="small text-muted mb-0">
+                            <li><strong>Android:</strong> WhatsApp &rarr; &#8942; (three dots) &rarr; Linked devices &rarr; Link a device</li>
+                            <li><strong>iPhone:</strong> WhatsApp &rarr; Settings &rarr; Linked devices &rarr; Link a device</li>
+                        </ul>
                     </div>
                 </div>
             </div>
