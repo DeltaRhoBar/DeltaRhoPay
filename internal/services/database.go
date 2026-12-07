@@ -3,6 +3,7 @@ package services
 import (
 	"database/sql"
 	"deltapay/internal/models"
+	"fmt"
 	"os"
 	"path"
 
@@ -51,7 +52,10 @@ func NewSqlite() (*Sqlite, error) {
 
 	s := &Sqlite{db: db}
 
-	s.executeSQLFile(path.Join("data", "init.sql"))
+	if err := s.executeSQLFile(path.Join("data", "init.sql")); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("init.sql: %w", err)
+	}
 
 	return s, nil
 }

@@ -34,14 +34,14 @@ CREATE TABLE IF NOT EXISTS checkouts (
 
 CREATE TABLE IF NOT EXISTS key_value (
     key TEXT PRIMARY KEY,
-    value TEXT,
+    value TEXT
 );
 
-CREATE UNIQUE INDEX idx_unique_floor_nr_removed
+CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_floor_nr_removed
 ON residents (r_floor, r_nr)
 WHERE removed_on IS NULL;
 
-CREATE UNIQUE INDEX idx_unique_name_date
+CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_name_date
 ON beverages (name)
 WHERE removed_on IS NULL;
 
