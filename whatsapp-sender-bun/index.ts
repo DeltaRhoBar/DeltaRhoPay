@@ -1,4 +1,4 @@
-import { Client, NoAuth } from "whatsapp-web.js";
+import { Client, NoAuth, MessageAck } from "whatsapp-web.js";
 import { Hono } from "hono";
 import { z } from "zod";
 import { mkdir } from "fs/promises";
@@ -236,7 +236,17 @@ async function sendMessages(job: Job) {
         console.log("Got contact from phone number");
         await rand_sleep();
         console.log(`Sending message to ${number}`);
-        await whatsappClient.sendMessage(number, message.message);
+        const sent = await whatsappClient.sendMessage(number, message.message);
+        // sendMessage resolves once queued locally; wait for the server ack
+        // so logout() at the end doesn't drop the message
+        for (let i = 0; i < 60 && sent.ack < MessageAck.ACK_SERVER; i++) {
+          await sleep(500);
+          await sent.reload();
+        }
+        if (sent.ack < MessageAck.ACK_SERVER) {
+          throw new Error(`Message not acknowledged by server (ack: ${sent.ack})`);
+        }
+        console.log(`Server ack: ${sent.ack}`);
         await rand_sleep();
         console.log(`Contact in users contacts: ${contact.isMyContact}`);
 
