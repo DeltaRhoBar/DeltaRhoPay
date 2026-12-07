@@ -76,14 +76,14 @@ class SimpleBlocker {
     return this.promise;
   }
 
+  // One-shot: once settled, later release()/fail() calls (late timeout, auth_failure) are no-ops.
+  // Re-arming here left a fresh, un-awaited promise that a late fail() rejected -> unhandled rejection -> crash.
   release(): void {
     this._res();
-    this._reset();
   }
 
   fail(err?: unknown): void {
     this._rej(err);
-    this._reset();
   }
 }
 
@@ -301,7 +301,7 @@ async function sendMessages(job: Job) {
   }, SCREENSHOT_INTERVAL);
 
   // wait (max time: WHATS_APP_SEND_TIMEOUT) for promise completion
-  setTimeout(
+  const timeout = setTimeout(
     () => block.fail(new Error("Timeout on sending messages")),
     WHATS_APP_SEND_TIMEOUT,
   );
@@ -312,6 +312,7 @@ async function sendMessages(job: Job) {
     job.error = String(err);
     job.status = "failed";
   }
+  clearTimeout(timeout);
   clearInterval(screenshotTimer);
   job.finishedAt = Date.now();
   await whatsappClient.logout();
