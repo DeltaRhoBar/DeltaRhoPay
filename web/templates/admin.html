@@ -67,20 +67,12 @@
                             </form>
                             <ul id="beverage_list" class="list-group">
                                 {{range .Beverages}}
-                                <li class="list-group-item">
-                                    <div class="row">
-                                        <div class="col">
-                                            <p>{{.Name}}</p>
-                                        </div>
-                                        <div class="col-4">
-                                            <p>{{trailingZero .Price}}€</p>
-                                        </div>
-                                        <div class="col-1">
-                                            <button style="line-height:1;" class="delete_beverage_button btn btn-sm btn-danger">
-                                                &times;
-                                            </button>
-                                        </div>
-                                    </div>
+                                <li class="list-group-item d-flex align-items-center gap-3">
+                                    <span class="beverage_name flex-grow-1 text-break">{{.Name}}</span>
+                                    <span class="text-nowrap">{{trailingZero .Price}}€</span>
+                                    <button style="line-height:1;" class="delete_beverage_button btn btn-sm btn-danger flex-shrink-0" aria-label="Remove {{.Name}}">
+                                        &times;
+                                    </button>
                                 </li>
                                 {{end}}
                             </ul>
@@ -142,7 +134,7 @@
         document.querySelectorAll('.delete_beverage_button').forEach(button => {
             button.addEventListener('click', async function(event) {
                 const listItem = event.target.closest('li');
-                const nameElement = listItem.querySelector('.col p');
+                const nameElement = listItem.querySelector('.beverage_name');
                 const name = nameElement.textContent;
                 const beverage_data = {
                     Name: name
