@@ -30,7 +30,7 @@
                                         </div>
                                         <div class="col-md-4 mb-3">
                                             <label for="telephone-field" class="form-label">Telephone</label>
-                                            <input type="text" id="resident_telephone_field" class="form-control" />
+                                            <input type="tel" id="resident_telephone_field" class="form-control" required placeholder="+49 151 12345678" pattern="(\+|00)[1-9][0-9 \(\)\-]{6,}" title="Include the country code, e.g. +49 151 12345678" />
                                         </div>
                                         <div class="col-md-2 mb-3">
                                             <label for="r_floor_field" class="form-label">Floor</label>
@@ -92,6 +92,10 @@
         const myModal = new bootstrap.Modal(myModalEl);
         const save_button = document.getElementById("save_changes_button");
         save_button.addEventListener('click', async function(event) {
+            if (!document.getElementById('update_resident_form').checkValidity()) {
+                alert('Telephone must include a country code, e.g. +49 151 12345678');
+                return;
+            }
             const resident_data = {
                 Id: Number(document.getElementById('update_resident_form').dataset.id),
                 R_floor: Number(document.getElementById('r_floor_field').value),
