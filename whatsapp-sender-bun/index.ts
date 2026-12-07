@@ -22,6 +22,7 @@ type Message = {
   number: string;
   message: string;
   error?: string;
+  status?: "sent" | "failed"; // absent = pending
 };
 // Schema for Message
 const MessageSchema = z.object({
@@ -97,6 +98,7 @@ function enqueueJob(messagesToSend: Message[]) {
     status: "queued",
     messages: messagesToSend,
     progress: 0,
+    createdAt: Date.now(),
     messagesSend: [],
     messagesFailed: [],
   };
@@ -168,6 +170,7 @@ async function sendMessages(job: Job) {
 
   whatsappClient.on("authenticated", () => {
     console.log("WhatsApp: authenticated");
+    job.loginQrCode = undefined;
     job.status = "running";
   });
 
@@ -221,6 +224,7 @@ async function sendMessages(job: Job) {
       if (!/^[1-9]\d{6,14}$/.test(digits)) {
         console.warn(`WARN: skipping invalid number "${message.number}"`);
         message.error = `invalid number: "${message.number}"`;
+        message.status = "failed";
         job.messagesFailed.push(message);
         continue;
       }
@@ -261,11 +265,13 @@ async function sendMessages(job: Job) {
           await chat.archive(); // WARN: currently not working
         }
 
+        message.status = "sent";
         job.messagesSend.push(message);
         console.log("Message send");
       } catch (err) {
         console.log(`Failed sending message: ${err}`);
         message.error = String(err);
+        message.status = "failed";
         job.messagesFailed.push(message);
         continue;
       }
@@ -301,7 +307,7 @@ async function sendMessages(job: Job) {
   );
   try {
     await block.wait();
-    job.status = "success";
+    if (job.status !== "cancelled") job.status = "success";
   } catch (err) {
     job.error = String(err);
     job.status = "failed";
@@ -325,6 +331,9 @@ app.post('/jobs', async (ctx) => {
 
   return ctx.json({ jobId: jobId }, 202);
 });
+
+// newest first
+app.get('/jobs', (ctx) => ctx.json([...jobs.values()].reverse()));
 
 app.get('/jobs/:id', (ctx) => {
   const id = ctx.req.param('id');

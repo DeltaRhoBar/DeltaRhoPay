@@ -70,6 +70,7 @@ func main() {
 	checkout := handlers.NewCheckoutHandler(database)
 	pay := handlers.NewPayHandler(database)
 	invoice := handlers.NewInvoiceHandler(database)
+	invoiceJobs := handlers.NewInvoiceJobsHandler()
 
 
 	r := routes.NewRouter(
@@ -80,7 +81,7 @@ func main() {
 		ordersPageHandler, 
 		loginData, 
 		addResident, updateResident, residentsPageHandler, forceAddResident, addBeverage, removeBeverage, addOrder, getResidents, getOrders, debtPageHandler, checkout,
-		pay, invoice)
+		pay, invoice, invoiceJobs)
 
     http.ListenAndServe(":8080", r.Handler())
 }

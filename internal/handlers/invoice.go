@@ -102,6 +102,11 @@ func (h *InvoiceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusAccepted {
+		log.Printf("sender rejected job: %d %s", resp.StatusCode, body)
+		http.Error(w, fmt.Sprintf("Sender rejected job (%d): %s", resp.StatusCode, body), http.StatusBadGateway)
+		return
+	}
 
 	type JobResponse struct {
 		JobID string `json:"jobId"`
@@ -149,9 +154,33 @@ func (h *InvoiceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	response := map[string]any{
-		"qr": nextJob.Job.LoginQRCode,
+		"qr":    nextJob.Job.LoginQRCode,
+		"jobId": job.JobID,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(response)
+}
+
+// InvoiceJobsHandler proxies the sender's job list (the browser can't reach the sender directly).
+type InvoiceJobsHandler struct{}
+
+func NewInvoiceJobsHandler() *InvoiceJobsHandler {
+	return &InvoiceJobsHandler{}
+}
+
+func (h *InvoiceJobsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Get(senderURL() + "/jobs")
+	if err != nil {
+		http.Error(w, "Sender unreachable: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(resp.StatusCode)
+	io.Copy(w, resp.Body)
 }
