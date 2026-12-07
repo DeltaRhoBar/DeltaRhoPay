@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"deltapay/internal/models"
 	"deltapay/internal/services"
 	"encoding/json"
 	"fmt"
@@ -89,6 +90,69 @@ func (h *InvoiceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	submitJob(w, messages)
+}
+
+// MessageHandler sends a custom (non-invoice) text to the selected residents.
+type MessageHandler struct {
+	db services.Database
+}
+
+func NewMessageHandler(db services.Database) *MessageHandler {
+	return &MessageHandler{db: db}
+}
+
+func (h *MessageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var data invoiceData
+	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+		http.Error(w, "Bad request: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if len(data.Ids) == 0 {
+		http.Error(w, "No resident selected to send a message to", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(data.Message) == "" {
+		http.Error(w, "Message is empty", http.StatusBadRequest)
+		return
+	}
+
+	residents, err := h.db.GetAllResidents()
+	if err != nil {
+		http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	byId := make(map[int]models.Resident, len(residents))
+	for _, res := range residents {
+		byId[res.Id] = res
+	}
+
+	messages := []message{}
+	for _, id := range data.Ids {
+		res, ok := byId[id]
+		if !ok {
+			continue
+		}
+		messages = append(messages, message{
+			Number:  res.Telephone,
+			Message: strings.ReplaceAll(data.Message, "{name}", strings.Split(res.Name, " ")[0]),
+		})
+	}
+	if len(messages) == 0 {
+		http.Error(w, "None of the selected residents exist", http.StatusBadRequest)
+		return
+	}
+
+	submitJob(w, messages)
+}
+
+// submitJob hands the messages to the sender and waits for the WhatsApp login QR code.
+func submitJob(w http.ResponseWriter, messages []message) {
 	jsonData, err := json.Marshal(messages)
 	if err != nil {
 		panic(err)

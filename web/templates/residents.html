@@ -50,6 +50,30 @@
                     </div>
                 </div>
             </div>
+            <div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalLabel" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="messageModalLabel">Send message</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label">Preview</label>
+                                <div id="message_preview" class="border p-2 rounded bg-light" style="white-space: pre-wrap;">Your preview will appear here...</div>
+                            </div>
+                            <label for="message_field" class="form-label">Message</label>
+                            <textarea id="message_field" class="form-control" rows="5" placeholder="Type your message..."></textarea>
+                            <p class="text-muted mt-2 mb-0">
+                                Optional: <code>&#123;name&#125;</code> is replaced with the resident's first name.
+                            </p>
+                        </div>
+                        <div class="modal-footer">
+                            <button id="send_message_button" type="button" class="btn btn-primary">Send</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <h1 class="mb-4 text-center">Resident overview</h1>
             <div class="row mb-3 g-3 align-items-center">
                 <div class="col-md-8">
@@ -61,6 +85,12 @@
                         aria-label="Search by resident name"
                     />
                 </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button id="message_button" class="btn btn-secondary flex-grow-1">Message</button>
+                    <button id="jobs_button" type="button" class="btn btn-outline-secondary" aria-label="Message jobs" title="No jobs">
+                        <span id="jobs_dot" class="d-inline-block rounded-circle bg-secondary" style="width:12px;height:12px;"></span>
+                    </button>
+                </div>
             </div>
             <div class="table-responsive">
             <table
@@ -68,6 +98,9 @@
                 id="orders-table">
                 <thead class="table-dark">
                     <tr>
+                        <th scope="col">
+                            <input id="select_all" class="form-check-input" type="checkbox" aria-label="Select all" />
+                        </th>
                         <th scope="col">Resident</th>
                         <th scope="col">Room</th>
                         <th scope="col">Telephone</th>
@@ -77,6 +110,9 @@
                 <tbody id="residents-body">
                     {{range .Residents}}
                     <tr data-id="{{.Id}}" class="resident">
+                        <td class="selected">
+                            <input class="form-check-input" type="checkbox" aria-label="Select {{.Name}}" />
+                        </td>
                         <td class="name">{{.Name}}</td>
                         <td class="room">{{.Room.Floor}}/{{.Room.Nr}}</td>
                         <td class="telephone">{{.Telephone}}</td>
@@ -89,6 +125,63 @@
         </div>
 
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+        {{template "jobs" .}}
+        <script>
+        // ----- Custom message to selected residents -----
+        const messageModal = new bootstrap.Modal(document.getElementById("messageModal"));
+        const messageField = document.getElementById("message_field");
+        const messagePreview = document.getElementById("message_preview");
+        const selectedIds = () => [...document.querySelectorAll("#residents-body tr")]
+            .filter(row => row.querySelector('input[type="checkbox"]').checked)
+            .map(row => Number(row.dataset.id));
+
+        document.getElementById("select_all").addEventListener("change", function () {
+            document.querySelectorAll('#residents-body input[type="checkbox"]').forEach(c => { c.checked = this.checked; });
+        });
+        // ticking a checkbox must not open the edit modal
+        document.querySelectorAll("#residents-body td.selected").forEach(td => td.addEventListener("click", e => e.stopPropagation()));
+
+        document.getElementById("message_button").addEventListener("click", () => {
+            if (!selectedIds().length) {
+                alert("No resident selected. Tick at least one resident to send a message to.");
+                return;
+            }
+            messageModal.show();
+        });
+        messageField.addEventListener("input", () => {
+            messagePreview.textContent = messageField.value.replaceAll("{name}", "John") || "Your preview will appear here...";
+        });
+        document.getElementById("send_message_button").addEventListener("click", async () => {
+            if (!messageField.value.trim()) {
+                alert("Message is empty.");
+                return;
+            }
+            // the request only returns once the sender has a login QR code, which takes a few seconds
+            const button = document.getElementById("send_message_button");
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Sending...';
+            let response;
+            try {
+                response = await fetch("/sendMessage", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ Ids: selectedIds(), Message: messageField.value })
+                });
+            } catch (err) {
+                alert("Failed to send message: " + err.message);
+                return;
+            } finally {
+                button.disabled = false;
+                button.textContent = "Send";
+            }
+            if (!response.ok) {
+                alert("Failed to send message: " + await response.text());
+                return;
+            }
+            messageModal.hide();
+            showJobQr(await response.json());
+        });
+        </script>
         <script>
         const myModalEl = document.getElementById("myModal");
         const myModal = new bootstrap.Modal(myModalEl);

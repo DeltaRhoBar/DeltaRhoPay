@@ -20,7 +20,7 @@ type ResidentsPageHandler struct {
 }
 
 func NewResidentsPageHandler(db services.Database) (*ResidentsPageHandler, error) {
-	tmpl, err := template.New("residents.html").ParseFiles(filepath.Join("web", "templates", "residents.html"))
+	tmpl, err := template.New("residents.html").ParseFiles(filepath.Join("web", "templates", "residents.html"), filepath.Join("web", "templates", "jobs.html"))
 	if err != nil {
 	return nil, err
 	}

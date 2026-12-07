@@ -34,6 +34,7 @@ func NewRouter(
 	pay http.Handler,
 	invoice http.Handler,
 	invoiceJobs http.Handler,
+	message http.Handler,
 ) *Router {
 	cr := chi.NewRouter()
 
@@ -44,7 +45,7 @@ func NewRouter(
 
 	static := http.FileServer(http.Dir("web/static/"))
 
-	router.setupRoutes(static, index, loginPage, admin, ordersPage, loginData, addResident, updateResident, allResidentsPage, forceAddResident, addBeverage, removeBeverage, addOrder, getResidents, getOrders, debtPage, checkout, pay, invoice, invoiceJobs)
+	router.setupRoutes(static, index, loginPage, admin, ordersPage, loginData, addResident, updateResident, allResidentsPage, forceAddResident, addBeverage, removeBeverage, addOrder, getResidents, getOrders, debtPage, checkout, pay, invoice, invoiceJobs, message)
 
 	return router
 }
@@ -70,6 +71,7 @@ func (r *Router) setupRoutes(
 	pay http.Handler,
 	invoice http.Handler,
 	invoiceJobs http.Handler,
+	message http.Handler,
 ) {
 	r.chiRouter.Handle("/static/*", http.StripPrefix("/static/", static))
 	r.chiRouter.Handle("/", index)
@@ -93,6 +95,7 @@ func (r *Router) setupRoutes(
 		cr.Handle("/pay", pay)
 		cr.Handle("/sendInvoice", invoice)
 		cr.Handle("/invoiceJobs", invoiceJobs)
+		cr.Handle("/sendMessage", message)
 	})
 }
 
