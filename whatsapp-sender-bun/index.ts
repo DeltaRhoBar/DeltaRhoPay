@@ -25,7 +25,7 @@ type Message = {
 };
 // Schema for Message
 const MessageSchema = z.object({
-  number: z.string().min(5),
+  number: z.string(), // validated per message, invalid ones are skipped
   message: z.string().min(5),
 }).strict();
 const MessageArraySchema = z.array(MessageSchema);
@@ -216,19 +216,21 @@ async function sendMessages(job: Job) {
       // update total progress
       job.progress = (job.messagesSend.length + job.messagesFailed.length) / job.messages.length;
 
+      // "+49 151 1234" / "0049-151-1234" / "49151...@c.us" -> "491511234"; needs country code, 7-15 digits
+      const digits = message.number.replace(/\D/g, "").replace(/^00/, "");
+      if (!/^[1-9]\d{6,14}$/.test(digits)) {
+        console.warn(`WARN: skipping invalid number "${message.number}"`);
+        message.error = `invalid number: "${message.number}"`;
+        job.messagesFailed.push(message);
+        continue;
+      }
+      const number = `${digits}@c.us`;
+
       // sleep for random delay before sending each message
       await sleep(
         Math.random() * (WHATS_APP_SEND_MAX_DELAY - WHATS_APP_SEND_MIN_DELAY) +
         WHATS_APP_SEND_MIN_DELAY,
       );
-
-      // Convert 0049xxxxx -> 49xxxxx@c.us
-      // convert number to whatss id (if not already)
-      let number = message.number.includes("@c.us")
-        ? message.number
-        : `${message.number}@c.us`;
-      // remove leading 0s
-      number = number.replace(/^(?:0)+/, "");
 
       // send message to client
       try {
