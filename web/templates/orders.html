@@ -98,8 +98,11 @@
         const nextPageButton = document.getElementById('next-btn');
         const prevPageButton = document.getElementById('prev-btn');
         nextPageButton.disabled = list.children.length < 50;
+        let refreshController;
         const refreshOrders = async function() {
-            list.innerHTML = '';
+            // Abort the previous in-flight refresh so only the latest response renders.
+            refreshController?.abort();
+            const controller = refreshController = new AbortController();
             const params = new URLSearchParams({ Nr: Number(pageIndicator.textContent), sort: sortCol, dir: sortDir, paid: paidFilter.value, name: searchInput.value.trim() });
             // Local-day bounds sent as UTC instants: [start 00:00, day after end 00:00).
             if (startDateInput.value) params.set('from', new Date(startDateInput.value + 'T00:00').toISOString());
@@ -109,11 +112,19 @@
                 params.set('to', end.toISOString());
             }
 
-            const response = await fetch(`/getOrders?${params}`, {
-                method: 'GET'
-            });
+            let response, result;
+            try {
+                response = await fetch(`/getOrders?${params}`, {
+                    method: 'GET',
+                    signal: controller.signal
+                });
+                if(response.ok) result = await response.json();
+            } catch (e) {
+                if (e.name === 'AbortError') return;
+                throw e;
+            }
+            list.innerHTML = '';
             if(response.ok) {
-                let result = await response.json();
                 result.orders.forEach((order) => {
                     const resident = order.Resident;
                     const r_floor = order.R_floor;
