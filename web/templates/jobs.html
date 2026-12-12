@@ -56,7 +56,9 @@
         let pollTimer = null;
 
         // Called with the {qr, jobId} response of /sendInvoice or /sendMessage.
+        // Empty qr: no login needed (yet) - show the job list, which offers the QR once it appears.
         function showJobQr(result) {
+            if (!result.qr) { detailJobId = null; lastRenderKey = null; loadJobs(); jobsModal.show(); return; }
             qrJobId = result.jobId;
             lastQr = result.qr;
             QRCode.toCanvas(qrCanvas, result.qr);

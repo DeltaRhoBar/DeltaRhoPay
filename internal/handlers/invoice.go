@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"deltapay/internal/models"
 	"deltapay/internal/services"
 	"encoding/json"
@@ -90,7 +91,7 @@ func (h *InvoiceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	submitJob(w, messages)
+	submitJob(r.Context(), w, senderURL(), messages)
 }
 
 // MessageHandler sends a custom (non-invoice) text to the selected residents.
@@ -148,77 +149,105 @@ func (h *MessageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	submitJob(w, messages)
+	submitJob(r.Context(), w, senderURL(), messages)
 }
 
+// senderClient bounds every single request to the sender.
+var senderClient = &http.Client{Timeout: 10 * time.Second}
+
+// How often and how long submitJob polls the sender for the login QR code.
+var pollInterval, pollDeadline = 500 * time.Millisecond, 60 * time.Second
+
 // submitJob hands the messages to the sender and waits for the WhatsApp login QR code.
-func submitJob(w http.ResponseWriter, messages []message) {
+// Responds {qr, jobId}; qr is empty if the job finished without a login or no QR came within
+// pollDeadline (e.g. queued behind a job waiting for a scan) - the jobs list then shows its QR.
+func submitJob(ctx context.Context, w http.ResponseWriter, base string, messages []message) {
 	jsonData, err := json.Marshal(messages)
 	if err != nil {
 		panic(err)
 	}
 
-	url := senderURL() + "/jobs"
-	resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/jobs", bytes.NewReader(jsonData))
 	if err != nil {
 		http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	defer resp.Body.Close()
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := senderClient.Do(req)
+	if err != nil {
+		if ctx.Err() == nil {
+			http.Error(w, "Sender unreachable: "+err.Error(), http.StatusBadGateway)
+		}
+		return
+	}
 	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
 	if resp.StatusCode != http.StatusAccepted {
 		log.Printf("sender rejected job: %d %s", resp.StatusCode, body)
 		http.Error(w, fmt.Sprintf("Sender rejected job (%d): %s", resp.StatusCode, body), http.StatusBadGateway)
 		return
 	}
 
-	type JobResponse struct {
+	var job struct {
 		JobID string `json:"jobId"`
 	}
-
-	var job JobResponse
 	if err := json.Unmarshal(body, &job); err != nil {
 		http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	type Job struct {
-		LoginQRCode string `json:"loginQrCode"`
+	var next struct {
+		Job struct {
+			Status      string `json:"status"`
+			LoginQRCode string `json:"loginQrCode"`
+			Error       string `json:"error"`
+		} `json:"job"`
 	}
-
-	type NextJobResponse struct {
-		ID  string `json:"id"`
-		Job Job    `json:"job"`
-	}
-
-	var nextJob NextJobResponse
-
+	deadline := time.After(pollDeadline)
+	tick := time.NewTicker(pollInterval)
+	defer tick.Stop()
+poll:
 	for {
-		time.Sleep(500 * time.Millisecond)
-		client := &http.Client{}
-		url = fmt.Sprintf("%s/jobs/%s", senderURL(), job.JobID)
-		req, err := http.NewRequest("GET", url, nil)
+		select {
+		case <-ctx.Done():
+			return // client gave up, nobody to answer
+		case <-deadline:
+			break poll
+		case <-tick.C:
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/jobs/"+job.JobID, nil)
 		if err != nil {
 			http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
-		resp, err = client.Do(req)
+		resp, err := senderClient.Do(req)
 		if err != nil {
-			http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
+			if ctx.Err() == nil {
+				http.Error(w, "Sender unreachable: "+err.Error(), http.StatusBadGateway)
+			}
 			return
 		}
-		defer resp.Body.Close()
-		body, _ = io.ReadAll(resp.Body)
-		if err := json.Unmarshal(body, &nextJob); err != nil {
-			http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			http.Error(w, fmt.Sprintf("Sender job lookup failed (%d): %s", resp.StatusCode, body), http.StatusBadGateway)
 			return
 		}
-		if nextJob.Job.LoginQRCode != "" {
+		if err := json.Unmarshal(body, &next); err != nil {
+			http.Error(w, "Bad sender response: "+err.Error(), http.StatusBadGateway)
+			return
+		}
+		if next.Job.LoginQRCode != "" || next.Job.Status == "success" {
 			break
 		}
+		if next.Job.Status == "failed" || next.Job.Status == "cancelled" {
+			http.Error(w, fmt.Sprintf("Sender job %s: %s", next.Job.Status, next.Job.Error), http.StatusBadGateway)
+			return
+		}
+		// queued, running (browser still starting, QR not yet emitted) or loginRequired without QR: keep polling
 	}
 	response := map[string]any{
-		"qr":    nextJob.Job.LoginQRCode,
+		"qr":    next.Job.LoginQRCode,
 		"jobId": job.JobID,
 	}
 
