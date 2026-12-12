@@ -83,6 +83,7 @@
             clearTimeout(pollTimer);
             try {
                 const res = await fetch('/invoiceJobs');
+                if (res.redirected && new URL(res.url).pathname === '/login') { window.location = '/login'; return; }
                 if (!res.ok) throw new Error("HTTP " + res.status);
                 jobs = await res.json();
             } catch (err) {

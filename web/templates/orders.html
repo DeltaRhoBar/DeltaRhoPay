@@ -118,10 +118,14 @@
                     method: 'GET',
                     signal: controller.signal
                 });
-                if(response.ok) result = await response.json();
+                // expired session: auth middleware redirects to /login
+                if (response.redirected && new URL(response.url).pathname === '/login') { window.location = '/login'; return; }
+                if (!response.ok) throw new Error(await response.text());
+                result = await response.json();
             } catch (e) {
                 if (e.name === 'AbortError') return;
-                throw e;
+                alert('Failed to load orders: ' + e.message);
+                return;
             }
             list.innerHTML = '';
             if(response.ok) {

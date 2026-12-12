@@ -110,13 +110,19 @@
             if (!confirm("Close the billing period now? All unpaid orders up to now become billable debt. This can't be undone.")) {
                 return;
             }
-            let response = await fetch('/checkout', {
-                method: 'POST',
-            });
-            if (!response.ok) {
+            try {
+                let response = await fetch('/checkout', {
+                    method: 'POST',
+                });
+                if (response.redirected && new URL(response.url).pathname === '/login') { window.location = '/login'; return; }
+                if (!response.ok) {
+                    alert('Failed to submit. Please try again.');
+                }else{
+                    window.location.reload();
+                }
+            } catch (error) {
+                console.error('Error:', error);
                 alert('Failed to submit. Please try again.');
-            }else{
-                window.location.reload();
             }
         });
 
@@ -174,6 +180,7 @@
                 button.disabled = false;
                 button.textContent = 'Send';
             }
+            if (response.redirected && new URL(response.url).pathname === '/login') { window.location = '/login'; return; }
             if (!response.ok) {
                 alert('Failed to send invoice: ' + await response.text());
             }else{
@@ -189,15 +196,21 @@
             debt.querySelector(".badge").addEventListener("click", async function () {
                 if(confirm("Did " + name + " really pay?")) {
                     const pay_data = {Id: id};
-                    response = await fetch('/pay', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(pay_data)
-                    });
-                    if (!response.ok) {
+                    try {
+                        let response = await fetch('/pay', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(pay_data)
+                        });
+                        if (response.redirected && new URL(response.url).pathname === '/login') { window.location = '/login'; return; }
+                        if (!response.ok) {
+                            alert('Failed to submit form. Please try again.');
+                        }else{
+                            window.location.reload();
+                        }
+                    } catch (error) {
+                        console.error('Error:', error);
                         alert('Failed to submit form. Please try again.');
-                    }else{
-                        window.location.reload();
                     }
                 }
             });

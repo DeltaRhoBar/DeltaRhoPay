@@ -176,6 +176,7 @@
                 button.disabled = false;
                 button.textContent = "Send";
             }
+            if (response.redirected && new URL(response.url).pathname === '/login') { window.location = '/login'; return; }
             if (!response.ok) {
                 alert("Failed to send message: " + await response.text());
                 return;
@@ -206,6 +207,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(resident_data)
                 });
+                if (response.redirected && new URL(response.url).pathname === '/login') { window.location = '/login'; return; }
                 if (!response.ok) {
                     alert('Failed to submit form. Please try again.');
                 }else{
