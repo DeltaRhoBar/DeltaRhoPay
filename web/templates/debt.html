@@ -133,6 +133,16 @@
                 alert('No resident selected. Tick at least one resident to send an invoice to.');
                 return;
             }
+            const STALE_CHECKOUT_HOURS = 3;
+            const lastCheckout = {{.LastCheckout}};
+            if (lastCheckout) {
+                const hours = (Date.now() - new Date(lastCheckout.replace(' ', 'T') + 'Z')) / 36e5;
+                if (hours > STALE_CHECKOUT_HOURS && !confirm(
+                    "The last checkout was " + new Date(lastCheckout.replace(' ', 'T') + 'Z').toLocaleString() +
+                    ". Orders placed since then won't be on this invoice.\n\nSend an invoice for the old billing period anyway?")) {
+                    return;
+                }
+            }
             myModal.show();
         });
 

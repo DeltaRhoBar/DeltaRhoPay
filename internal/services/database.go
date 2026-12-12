@@ -25,6 +25,7 @@ type Database interface {
 	RemoveBeverage(string) error
 	AddOrder(string, int, int, int) error
 	CheckOut() error
+	LastCheckout() (string, error)
 	SetMessage(string) error 
 	GetMessage() (string, error)
 	Pay(int) error
@@ -338,6 +339,13 @@ func (s *Sqlite) CheckOut() error {
 	query := `INSERT INTO checkouts DEFAULT VALUES;`
 	_, err := s.db.Exec(query) 
 	return err
+}
+
+// LastCheckout returns the UTC timestamp ("YYYY-MM-DD HH:MM:SS") of the latest checkout, "" if none.
+func (s *Sqlite) LastCheckout() (string, error) {
+	var date sql.NullString
+	err := s.db.QueryRow(`SELECT MAX(date) FROM checkouts;`).Scan(&date)
+	return date.String, err
 }
 
 func (s *Sqlite) SetMessage(message string) error {

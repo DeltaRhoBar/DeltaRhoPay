@@ -14,6 +14,7 @@ import (
 type debtPageData struct {
 	Debts []models.Debt
 	Message string
+	LastCheckout string
 }
 
 type DebtPageHandler struct {
@@ -42,7 +43,11 @@ func (h *DebtPageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	message, _ := h.db.GetMessage()
-	data := &debtPageData{Debts: debts, Message: message}
+	lastCheckout, err := h.db.LastCheckout()
+	if err != nil {
+		log.Println(err)
+	}
+	data := &debtPageData{Debts: debts, Message: message, LastCheckout: lastCheckout}
 	err = h.template.Execute(w, data)
 	if err != nil {
 		http.Error(w, "Failed to render template", http.StatusInternalServerError)
