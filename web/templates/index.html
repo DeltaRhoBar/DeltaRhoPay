@@ -53,12 +53,12 @@
 
 
             <!-- Modal -->
-            <div class="modal fade" id="myModal" data-resident="" tabindex="-1" aria-labelledby="modalLabel" aria-hidden="true">
+            <div class="modal fade" id="myModal" data-resident="" tabindex="-1" aria-labelledby="modalLabel modalResidentName" aria-hidden="true">
                 <div class="modal-dialog">
                     <div class="modal-content">
                         <div class="modal-header">
                             <h5 class="modal-title" id="modalLabel" style="margin-right:5px;">Add Beverage To </h5>
-                            <h5 class="modal-title resident_name" id="modalLabel"></h5>
+                            <h5 class="modal-title resident_name" id="modalResidentName"></h5>
                             <button id="modal_dismiss" type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-body">
@@ -140,10 +140,6 @@
         }
         setUpModal();
 
-        document.getElementById("modal_dismiss").addEventListener("click", function () {
-            myModal.hide();
-            resetAmount();
-        });
         const resetAmount = function () {
             const beverages = document.querySelectorAll("#beverageList .item-card");
             beverages.forEach((beverage) => {
@@ -152,6 +148,8 @@
             });
 
         }
+        // Reset on every close path (X, Esc, backdrop, Add); fires after the submit handler has read the counts.
+        myModalEl.addEventListener("hidden.bs.modal", resetAmount);
         const applyFilter = function () {
             const searchInput = document.getElementById("searchInput");
             searchInput.addEventListener("input", function () {
