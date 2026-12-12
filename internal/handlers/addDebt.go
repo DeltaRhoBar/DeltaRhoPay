@@ -38,7 +38,11 @@ func (h *AddOrderHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	
+	if !validOrder(order.Beverages) {
+		http.Error(w, "Bad request: each Amount must be 1-99", http.StatusBadRequest)
+		return
+	}
+
 	for _, beverage := range order.Beverages {
 		err := h.db.AddOrder(beverage.Name,beverage.Amount, order.R_floor, order.R_nr)
 		if err != nil {
@@ -50,3 +54,14 @@ func (h *AddOrderHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+
+// validOrder checks every item before anything is inserted; the kiosk UI caps each drink at 99.
+// An empty list is valid (no-op), matching the kiosk's existing empty-submit behaviour.
+func validOrder(beverages []orderedBeverage) bool {
+	for _, b := range beverages {
+		if b.Amount < 1 || b.Amount > 99 {
+			return false
+		}
+	}
+	return true
+}
