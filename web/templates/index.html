@@ -128,41 +128,6 @@
         const myModalEl = document.getElementById("myModal");
         const myModal = new bootstrap.Modal(myModalEl);
 
-        const refreshResidents = async function () {
-            const list = document.getElementById("gridList");
-            list.innerHTML = '';
-            let response = await fetch('/getResidents', {
-                method: 'GET',
-                headers: { 'Content-Type': 'application/json' },
-            });
-            if(response.ok) {
-                let result = await response.json();
-                result.residents.forEach((resident) => {
-                    const room_floor = resident.Room.Floor;
-                    const room_nr = resident.Room.Nr;
-                    const name = resident.Name;
-                    const debt = resident.Debt;
-                    const tmpl = 
-                        `<div class="col-12">
-<div id="${room_floor}${room_nr.toString().padStart(2, '0')}" class="item-card" style="padding: 0.5rem; font-family: 'Courier', Courier, monospace;">
-<div class="row">
-<div class="col-3">
-<p class="room" style="margin: 0.25rem 0; line-height: 0.5;">${room_floor.toString().padStart(2, '0')}-${room_nr.toString().padStart(2, '0')}</p>
-</div>
-<div class="col">
-<p class="name" style="margin: 0.25rem 0; line-height: 0.5;">${name}</p>
-</div>
-<div class="col-3" style="text-align:left;">
-<p class="debt" style="margin: 0.25rem 0; line-height: 0.5;">${(debt/100).toFixed(2)}€</p>
-</div>
-</div>
-</div>
-</div>`;
-                    list.insertAdjacentHTML('beforeend', tmpl)
-                });
-                setUpModal();
-            }
-        }
         const setUpModal = function () {
         const residents = document.querySelectorAll("#gridList .item-card");
             residents.forEach((resident) => {
@@ -249,7 +214,6 @@
                 }else{
                     /*
                     resetAmount();
-                    refreshResidents();
                     applyFilter();
                     setUpModal();
                     myModal.hide();

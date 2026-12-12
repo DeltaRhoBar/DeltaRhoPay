@@ -85,7 +85,6 @@ func (r *Router) setupRoutes(
 	r.chiRouter.Handle("/login", loginPage)
 	r.chiRouter.Handle("/loginData", loginData)
 	r.chiRouter.Handle("/addOrder", addOrder)
-	r.chiRouter.Handle("/getResidents", getResidents)
 	r.chiRouter.Group(func(cr chi.Router) {
 		cr.Use(middleware.Auth(r.authenticator))
 		cr.Handle("/addResident", addResident)
@@ -97,6 +96,7 @@ func (r *Router) setupRoutes(
 		cr.Handle("/admin", admin)
 		cr.Handle("/orders", ordersPage)
 		cr.Handle("/getOrders", getOrders)
+		cr.Handle("/getResidents", getResidents)
 		cr.Handle("/debt", debtPage)
 		cr.Handle("/checkout", checkout)
 		cr.Handle("/pay", pay)
