@@ -103,6 +103,7 @@
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
         {{template "jobs" .}}
         <script>
+        window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
         const myModalEl = document.getElementById("myModal");
         const myModal = new bootstrap.Modal(myModalEl);
         document.getElementById("checkout_button").addEventListener("click", async function() {

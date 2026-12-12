@@ -73,6 +73,13 @@ func (r *Router) setupRoutes(
 	invoiceJobs http.Handler,
 	message http.Handler,
 ) {
+	// always serve fresh pages, otherwise the browser shows stale data after navigating back
+	r.chiRouter.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			next.ServeHTTP(w, req)
+		})
+	})
 	r.chiRouter.Handle("/static/*", http.StripPrefix("/static/", static))
 	r.chiRouter.Handle("/", index)
 	r.chiRouter.Handle("/login", loginPage)

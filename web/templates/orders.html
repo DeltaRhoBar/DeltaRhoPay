@@ -92,6 +92,7 @@
         </div>
 
         <script>
+        window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
         const pageIndicator = document.getElementById('page-indicator');
         const list = document.getElementById('orders-body');
         const nextPageButton = document.getElementById('next-btn');
