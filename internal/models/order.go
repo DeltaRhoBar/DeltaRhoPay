@@ -10,3 +10,8 @@ type Order struct {
 	Date string
 	Paid bool
 }
+
+type OrderItem struct {
+	Name string
+	Amount int
+}

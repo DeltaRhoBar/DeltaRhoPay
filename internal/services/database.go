@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"deltapay/internal/models"
 	_ "embed"
+	"errors"
 	"fmt"
 	"path"
 
@@ -23,7 +24,7 @@ type Database interface {
 	UpdateResident(int, int, int, string, string) error
 	AddBeverage(string, int) error
 	RemoveBeverage(string) error
-	AddOrder(string, int, int, int) error
+	AddOrder([]models.OrderItem, int, int) error
 	CheckOut() error
 	LastCheckout() (string, error)
 	SetMessage(string) error 
@@ -352,7 +353,11 @@ func (s *Sqlite) RemoveBeverage(name string) error {
 	return err
 }
 
-func (s *Sqlite) AddOrder(beverage_name string, amount int, r_floor int, r_nr int) error {
+// ErrUnknownOrderItem: beverage removed/unknown or no resident in that room (NOT NULL on the subquery result).
+var ErrUnknownOrderItem = errors.New("unknown beverage or room")
+
+// AddOrder inserts all items in one transaction: either the whole order is saved or nothing.
+func (s *Sqlite) AddOrder(items []models.OrderItem, r_floor int, r_nr int) error {
 	query := `INSERT INTO orders (beverage_id, amount, resident_id)
 	VALUES (
 	(SELECT id FROM beverages
@@ -364,8 +369,21 @@ func (s *Sqlite) AddOrder(beverage_name string, amount int, r_floor int, r_nr in
 	AND r_nr = ?
 	AND removed_on IS NULL)
 	);`
-	_, err := s.db.Exec(query, beverage_name, amount, r_floor, r_nr)
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		_, err = tx.Exec(query, item.Name, item.Amount, r_floor, r_nr)
+		if err != nil {
+			tx.Rollback()
+			if sqliteErr, ok := err.(sqlite3.Error); ok && sqliteErr.ExtendedCode == sqlite3.ErrConstraintNotNull {
+				return fmt.Errorf("%w: %q in room %d.%d", ErrUnknownOrderItem, item.Name, r_floor, r_nr)
+			}
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Sqlite) CheckOut() error {

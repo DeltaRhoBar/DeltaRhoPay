@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"deltapay/internal/models"
 	"deltapay/internal/services"
+	"errors"
 	"net/http"
 	"encoding/json"
 )
@@ -10,10 +12,7 @@ type AddOrderHandler struct {
 	db services.Database
 }
 
-type orderedBeverage struct {
-	Name string
-	Amount int
-}
+type orderedBeverage = models.OrderItem
 
 type order struct {
 	Beverages []orderedBeverage
@@ -43,12 +42,14 @@ func (h *AddOrderHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, beverage := range order.Beverages {
-		err := h.db.AddOrder(beverage.Name,beverage.Amount, order.R_floor, order.R_nr)
-		if err != nil {
-			http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
+	err := h.db.AddOrder(order.Beverages, order.R_floor, order.R_nr)
+	if errors.Is(err, services.ErrUnknownOrderItem) {
+		http.Error(w, "Bad request: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
+		return
 	}
 
 	w.WriteHeader(http.StatusOK)
