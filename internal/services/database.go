@@ -55,7 +55,7 @@ func NewSqlite() (*Sqlite, error) {
 }
 
 func (s *Sqlite) Close() {
-	s.Close()
+	s.db.Close()
 }
 
 func (s *Sqlite) GetResidents() ([]models.Resident, error) {

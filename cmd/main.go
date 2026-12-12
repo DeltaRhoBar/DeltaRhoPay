@@ -84,5 +84,5 @@ func main() {
 		addResident, updateResident, residentsPageHandler, forceAddResident, addBeverage, removeBeverage, addOrder, getResidents, getOrders, debtPageHandler, checkout,
 		pay, invoice, invoiceJobs, message)
 
-    http.ListenAndServe(":8080", r.Handler())
+    log.Fatal(http.ListenAndServe(":8080", r.Handler()))
 }
