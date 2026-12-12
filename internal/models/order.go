@@ -11,6 +11,11 @@ type Order struct {
 	Paid bool
 }
 
+// Total is amount × unit price in cents.
+func (o Order) Total() int {
+	return o.Amount * o.Price
+}
+
 type OrderItem struct {
 	Name string
 	Amount int

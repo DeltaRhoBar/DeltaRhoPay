@@ -224,7 +224,7 @@ var orderSortColumns = map[string]string{
 	"room":     "r.r_floor", // r_nr added below so it follows the same direction
 	"beverage": "b.name",
 	"amount":   "o.amount",
-	"total":    "b.price",
+	"total":    "o.amount * b.price",
 	"date":     "o.date",
 	"paid":     "paid",
 }

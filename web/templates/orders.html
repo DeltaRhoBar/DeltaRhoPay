@@ -72,7 +72,7 @@
                         <td>{{.R_floor}}/{{.R_nr}}</td>
                         <td>{{.Beverage}}</td>
                         <td>{{.Amount}}</td>
-                        <td>{{trailingZero .Price}}€</td>
+                        <td>{{trailingZero .Total}}€</td>
                         <td>{{.Date}}</td>
                         {{ if .Paid}}
                         <td><span class="badge bg-success">Paid</span></td>
@@ -123,7 +123,7 @@
 <td>${r_floor}/${r_nr}</td>
 <td>${beverage}</td>
 <td>${amount}</td>
-<td>${(price/100).toFixed(2)}€</td>
+<td>${(amount*price/100).toFixed(2)}€</td>
 <td>${date}</td>
 <td><span class="badge ${paid? 'bg-success' : 'bg-danger'}">${paid? 'Paid' : 'Unpaid'}</span></td>
 </tr>
