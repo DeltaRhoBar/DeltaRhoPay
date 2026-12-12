@@ -159,7 +159,7 @@
             event.preventDefault();
             const beverage_data = {
                 Name: document.getElementById('beverage_name_field').value,
-                Price: Number(document.getElementById('price_field').value) * 100
+                Price: Math.round(Number(document.getElementById('price_field').value) * 100)
             };
             try {
                 let response = await fetch('/addBeverage', {

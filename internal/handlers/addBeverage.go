@@ -4,6 +4,7 @@ import (
 	"deltapay/internal/services"
 	"net/http"
 	"encoding/json"
+	"strings"
 )
 
 type AddBeverageHandler struct {
@@ -29,6 +30,11 @@ func (h *AddBeverageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var beverage newBeverage
 	if err := json.NewDecoder(r.Body).Decode(&beverage); err != nil {
 		http.Error(w, "Bad request: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	if strings.TrimSpace(beverage.Name) == "" || beverage.Price < 0 {
+		http.Error(w, "Bad request: name required and price must be >= 0", http.StatusBadRequest)
 		return
 	}
 
