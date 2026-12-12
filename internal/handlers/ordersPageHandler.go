@@ -34,7 +34,7 @@ func NewOrdersPageHandler(db services.Database) (*OrdersPageHandler, error) {
 }
 
 func (h *OrdersPageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	orders, err := h.db.GetOrders(1, "", false, "")
+	orders, err := h.db.GetOrders(1, "", false, "", "", "", "")
 	if err != nil {
 		log.Println(err)
 		http.Error(w, "Failed to get orders", http.StatusInternalServerError)

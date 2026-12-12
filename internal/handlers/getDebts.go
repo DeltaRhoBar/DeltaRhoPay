@@ -21,7 +21,7 @@ func (h *GetDebtsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orders, err := h.db.GetOrders(1, "", false, "")
+	orders, err := h.db.GetOrders(1, "", false, "", "", "", "")
 	if err != nil {
 		http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
 		return

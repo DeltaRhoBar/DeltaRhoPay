@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 )
 
 type pageNumber struct{
@@ -32,7 +33,20 @@ func (h *GetOrdersHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		pageNr = 1
 	}
 	q := r.URL.Query()
-	orders, err := h.db.GetOrders(pageNr, q.Get("sort"), q.Get("dir") == "desc", q.Get("paid"))
+	// from/to are UTC instants (RFC 3339, computed by the browser from the local
+	// date inputs), so local-day bounds are right whatever TZ the server runs in.
+	var bounds [2]string
+	for i, k := range []string{"from", "to"} {
+		if v := q.Get(k); v != "" {
+			t, err := time.Parse(time.RFC3339, v)
+			if err != nil {
+				http.Error(w, "Bad Request: invalid "+k, http.StatusBadRequest)
+				return
+			}
+			bounds[i] = t.UTC().Format(time.DateTime) // o.date format
+		}
+	}
+	orders, err := h.db.GetOrders(pageNr, q.Get("sort"), q.Get("dir") == "desc", q.Get("paid"), q.Get("name"), bounds[0], bounds[1])
 	if err != nil {
 		http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
 		return

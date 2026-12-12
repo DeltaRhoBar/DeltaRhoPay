@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"strings"
 
 	"github.com/mattn/go-sqlite3"
 	_ "github.com/mattn/go-sqlite3"
@@ -18,7 +19,7 @@ type Database interface {
 	GetBeverages() ([]models.Beverage, error)
 	GetDebts() ([]models.Debt, error)
 	GetDebt(int) (models.MessageData, error)
-	GetOrders(page int, sort string, desc bool, paid string) ([]models.Order, error)
+	GetOrders(page int, sort string, desc bool, paid, name, from, to string) ([]models.Order, error)
 	AddResidentIfNotOccupied(int, int, string, string) (bool, error)
 	AddResidentReplace(int, int, string, string) error
 	UpdateResident(int, int, int, string, string) error
@@ -229,14 +230,31 @@ var orderSortColumns = map[string]string{
 	"paid":     "paid",
 }
 
-func (s *Sqlite) GetOrders(page int, sort string, desc bool, paid string) ([]models.Order, error) {
-	where := ""
+// GetOrders returns one page of orders. name is a case-insensitive substring of
+// the resident name; from (inclusive) and to (exclusive) are UTC timestamps in
+// o.date's "YYYY-MM-DD HH:MM:SS" format. Empty strings disable a filter.
+func (s *Sqlite) GetOrders(page int, sort string, desc bool, paid, name, from, to string) ([]models.Order, error) {
+	conds := []string{"1=1"}
+	args := []any{}
 	switch paid {
 	case "paid":
-		where = "WHERE o.paid_on IS NOT NULL"
+		conds = append(conds, "o.paid_on IS NOT NULL")
 	case "unpaid":
-		where = "WHERE o.paid_on IS NULL"
+		conds = append(conds, "o.paid_on IS NULL")
 	}
+	if name != "" {
+		conds = append(conds, "instr(lower(r.name), lower(?)) > 0")
+		args = append(args, name)
+	}
+	if from != "" {
+		conds = append(conds, "o.date >= ?")
+		args = append(args, from)
+	}
+	if to != "" {
+		conds = append(conds, "o.date < ?")
+		args = append(args, to)
+	}
+	where := "WHERE " + strings.Join(conds, " AND ")
 	col, ok := orderSortColumns[sort]
 	if !ok {
 		col = "o.date"
@@ -270,7 +288,7 @@ func (s *Sqlite) GetOrders(page int, sort string, desc bool, paid string) ([]mod
 		page = 1
 	}
 	offset := 50 * (page - 1)
-	rows, err := s.db.Query(query, offset)
+	rows, err := s.db.Query(query, append(args, offset)...)
 	if err != nil {
 		return nil, err
 	}
