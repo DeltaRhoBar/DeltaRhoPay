@@ -31,7 +31,8 @@ func (h *GetOrdersHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		pageNr = 1
 	}
-	orders, err := h.db.GetOrders(pageNr);
+	q := r.URL.Query()
+	orders, err := h.db.GetOrders(pageNr, q.Get("sort"), q.Get("dir") == "desc", q.Get("paid"))
 	if err != nil {
 		http.Error(w, "Internal Server Error: "+err.Error(), http.StatusInternalServerError)
 		return

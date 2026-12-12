@@ -16,7 +16,7 @@
             <h1 class="mb-4 text-center">Orders Overview</h1>
 
     <div class="row mb-3 g-3 align-items-center">
-      <div class="col-md-6">
+      <div class="col-12 col-md-4">
         <input
           type="text"
           id="search-name"
@@ -25,7 +25,7 @@
           aria-label="Search by resident name"
         />
       </div>
-      <div class="col-md-3">
+      <div class="col-6 col-md-3">
         <input
           type="date"
           id="start-date"
@@ -33,13 +33,20 @@
           aria-label="Start date"
         />
       </div>
-      <div class="col-md-3">
+      <div class="col-6 col-md-3">
         <input
           type="date"
           id="end-date"
           class="form-control"
           aria-label="End date"
         />
+      </div>
+      <div class="col-12 col-md-2">
+        <select id="paid-filter" class="form-select" aria-label="Filter by payment status">
+          <option value="">All</option>
+          <option value="paid">Paid</option>
+          <option value="unpaid">Unpaid</option>
+        </select>
       </div>
     </div>
 
@@ -49,13 +56,13 @@
                 id="orders-table">
                 <thead class="table-dark">
                     <tr>
-                        <th scope="col">Resident</th>
-                        <th scope="col">Room</th>
-                        <th scope="col">Beverage</th>
-                        <th scope="col">Amount</th>
-                        <th scope="col">Total</th>
-                        <th scope="col">Date</th>
-                        <th scope="col">Paid</th>
+                        <th scope="col" data-sort="resident" role="button" aria-sort="none">Resident<span class="sort-arrow"></span></th>
+                        <th scope="col" data-sort="room" role="button" aria-sort="none">Room<span class="sort-arrow"></span></th>
+                        <th scope="col" data-sort="beverage" role="button" aria-sort="none">Beverage<span class="sort-arrow"></span></th>
+                        <th scope="col" data-sort="amount" role="button" aria-sort="none">Amount<span class="sort-arrow"></span></th>
+                        <th scope="col" data-sort="total" role="button" aria-sort="none">Total<span class="sort-arrow"></span></th>
+                        <th scope="col" data-sort="date" role="button" aria-sort="ascending">Date<span class="sort-arrow"> ▲</span></th>
+                        <th scope="col" data-sort="paid" role="button" aria-sort="none">Paid<span class="sort-arrow"></span></th>
                     </tr>
                 </thead>
                 <tbody id="orders-body">
@@ -92,7 +99,7 @@
         nextPageButton.disabled = list.children.length < 50;
         const refreshOrders = async function() {
             list.innerHTML = '';
-            const params = new URLSearchParams({ Nr: Number(pageIndicator.textContent) });
+            const params = new URLSearchParams({ Nr: Number(pageIndicator.textContent), sort: sortCol, dir: sortDir, paid: paidFilter.value });
 
             const response = await fetch(`/getOrders?${params}`, {
                 method: 'GET'
@@ -123,7 +130,33 @@
                     list.insertAdjacentHTML('beforeend', tmpl)
                 });
             }
+            filterOrders();
         }
+
+        const paidFilter = document.getElementById('paid-filter');
+        const reloadFromFirstPage = async function() {
+            pageIndicator.textContent = 1;
+            prevPageButton.disabled = true;
+            await refreshOrders();
+            nextPageButton.disabled = list.children.length < 50;
+        };
+        paidFilter.addEventListener('change', reloadFromFirstPage);
+
+        let sortCol = 'date';
+        let sortDir = 'asc';
+        document.querySelectorAll('th[data-sort]').forEach(th => {
+            th.addEventListener('click', async function() {
+                const col = th.dataset.sort;
+                sortDir = (col === sortCol && sortDir === 'asc') ? 'desc' : 'asc';
+                sortCol = col;
+                document.querySelectorAll('th[data-sort]').forEach(h => {
+                    const active = h === th;
+                    h.setAttribute('aria-sort', active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
+                    h.querySelector('.sort-arrow').textContent = active ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+                });
+                await reloadFromFirstPage();
+            });
+        });
 
         nextPageButton.addEventListener("click", async function() {
             pageIndicator.textContent = Number(pageIndicator.textContent) + 1;
@@ -151,7 +184,7 @@
 
       rows.forEach(row => {
         const residentName = row.cells[0].textContent.toLowerCase();
-        const date = row.cells[6].textContent;
+        const date = row.cells[5].textContent.slice(0, 10);
 
         let matchesSearch = residentName.includes(searchValue);
         let matchesStartDate = true;

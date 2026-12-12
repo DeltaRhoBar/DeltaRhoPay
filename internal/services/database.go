@@ -17,7 +17,7 @@ type Database interface {
 	GetBeverages() ([]models.Beverage, error)
 	GetDebts() ([]models.Debt, error)
 	GetDebt(int) (models.MessageData, error)
-	GetOrders(int) ([]models.Order, error)
+	GetOrders(page int, sort string, desc bool, paid string) ([]models.Order, error)
 	AddResidentIfNotOccupied(int, int, string, string) (bool, error)
 	AddResidentReplace(int, int, string, string) error
 	UpdateResident(int, int, int, string, string) error
@@ -217,8 +217,37 @@ func (s *Sqlite) GetDebt(id int) (models.MessageData, error) {
 }
 
 
-func (s *Sqlite) GetOrders(page int) ([]models.Order, error) {
-	const query = `
+// orderSortColumns whitelists sortable columns; never interpolate user input into SQL.
+var orderSortColumns = map[string]string{
+	"resident": "r.name",
+	"room":     "r.r_floor", // r_nr added below so it follows the same direction
+	"beverage": "b.name",
+	"amount":   "o.amount",
+	"total":    "b.price",
+	"date":     "o.date",
+	"paid":     "paid",
+}
+
+func (s *Sqlite) GetOrders(page int, sort string, desc bool, paid string) ([]models.Order, error) {
+	where := ""
+	switch paid {
+	case "paid":
+		where = "WHERE o.paid_on IS NOT NULL"
+	case "unpaid":
+		where = "WHERE o.paid_on IS NULL"
+	}
+	col, ok := orderSortColumns[sort]
+	if !ok {
+		col = "o.date"
+	}
+	dir := "ASC"
+	if desc {
+		dir = "DESC"
+	}
+	if sort == "room" {
+		col += " " + dir + ", r.r_nr"
+	}
+	query := `
 		SELECT
 		r.name,
 		r.r_floor,
@@ -231,11 +260,15 @@ func (s *Sqlite) GetOrders(page int) ([]models.Order, error) {
 		FROM residents r
 		JOIN orders o ON r.id = o.resident_id
 		JOIN beverages b ON b.id = o.beverage_id
-		ORDER BY o.date ASC
+		` + where + `
+		ORDER BY ` + col + ` ` + dir + `, o.id ASC
 		LIMIT 50
 		OFFSET ?;
 		`
-	offset := 50*(page-1)
+	if page < 1 {
+		page = 1
+	}
+	offset := 50 * (page - 1)
 	rows, err := s.db.Query(query, offset)
 	if err != nil {
 		return nil, err
